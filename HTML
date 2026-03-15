@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blockchain Lab - Simulador Educativo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'JetBrains Mono', 'Fira Code', monospace; background: #0a0a0f; color: #e0e0e0; min-height: 100vh; position: relative; overflow-x: hidden; }
+    
+    .grid-bg { position: fixed; inset: 0; background-image: linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px); background-size: 40px 40px; pointer-events: none; z-index: 0; }
+    
+    .header { position: relative; z-index: 1; padding: 24px 24px 0; border-bottom: 1px solid rgba(0,255,136,0.15); }
+    .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .logo { width: 42px; height: 42px; background: linear-gradient(135deg, #00ff88, #00aa55); border-radius: 8px; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 20px rgba(0,255,136,0.3); }
+    .title { margin: 0; font-size: 22px; font-weight: 700; background: linear-gradient(90deg, #00ff88, #00ccff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; letter-spacing: -0.5px; }
+    .subtitle { margin: 0; font-size: 11px; color: #666; letter-spacing: 2px; }
+    .block-count { margin-left: auto; padding: 4px 12px; background: rgba(0,255,136,0.1); border: 1px solid rgba(0,255,136,0.2); border-radius: 20px; font-size: 11px; color: #00ff88; }
+    
+    .tabs { display: flex; gap: 0; }
+    .tab { flex: 1; padding: 10px 0; background: transparent; border: none; border-bottom: 2px solid transparent; color: #555; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; letter-spacing: 1px; transition: all 0.2s; }
+    .tab.active { background: rgba(0,255,136,0.08); border-bottom-color: #00ff88; color: #00ff88; }
+    
+    .content { position: relative; z-index: 1; padding: 20px; max-height: calc(100vh - 140px); overflow-y: auto; }
+    .content::-webkit-scrollbar { width: 4px; }
+    .content::-webkit-scrollbar-thumb { background: rgba(0,255,136,0.2); border-radius: 4px; }
+    
+    /* Chain link */
+    .chain-link { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 0; color: rgba(0,255,136,0.33); font-size: 11px; letter-spacing: 2px; }
+    
+    /* Block card */
+    .block-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 16px; cursor: pointer; transition: all 0.2s; margin-bottom: 16px; }
+    .block-card:hover { border-color: rgba(0,255,136,0.15); }
+    .block-card.genesis { background: linear-gradient(135deg, rgba(0,255,136,0.08), rgba(0,204,255,0.05)); border-color: rgba(0,255,136,0.25); }
+    .block-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .block-name { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+    .block-time { font-size: 11px; color: #555; }
+    .hash-line { font-size: 11px; color: #888; margin-bottom: 4px; }
+    .hash-label { color: #555; }
+    .hash-value { color: #00ccff; }
+    .tx-box { background: rgba(0,0,0,0.3); border-radius: 6px; padding: 8px 10px; font-size: 12px; display: flex; justify-content: space-between; margin-top: 8px; }
+    .tx-amount { color: #00ff88; font-weight: 700; }
+    .genesis-msg { font-size: 11px; color: #666; font-style: italic; }
+    .tampered-box { background: rgba(255,68,68,0.1); border: 1px solid rgba(255,68,68,0.2); border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #ff6666; margin-top: 8px; }
+    
+    /* Expanded block */
+    .block-details { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px; }
+    .block-details .full-hash { color: #00ccff; word-break: break-all; margin-top: 2px; }
+    .block-details .prev-hash { color: #888; word-break: break-all; margin-top: 2px; }
+    .block-details pre { background: rgba(0,0,0,0.4); padding: 8px; border-radius: 4px; margin: 4px 0 0; font-size: 10px; overflow-x: auto; color: #aaa; }
+    .nonce-val { color: #ffaa00; }
+    
+    .empty-state { text-align: center; padding: 30px; color: #444; font-size: 13px; border: 1px dashed rgba(255,255,255,0.08); border-radius: 10px; margin-top: 8px; }
+    
+    /* Mining form */
+    .card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.06); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+    .card-title { margin: 0 0 16px; font-size: 14px; color: #00ff88; display: flex; align-items: center; gap: 8px; }
+    label { display: block; font-size: 11px; color: #555; margin-bottom: 4px; letter-spacing: 1px; }
+    input[type="text"], input[type="number"], select { width: 100%; padding: 10px 12px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; color: #e0e0e0; font-size: 13px; font-family: inherit; outline: none; box-sizing: border-box; }
+    input:focus, select:focus { border-color: rgba(0,255,136,0.3); }
+    .field { margin-bottom: 12px; }
+    .range-wrap { margin-bottom: 16px; }
+    input[type="range"] { width: 100%; accent-color: #00ff88; }
+    .range-labels { display: flex; justify-content: space-between; font-size: 10px; color: #444; }
+    
+    .btn { width: 100%; padding: 12px 0; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit; letter-spacing: 1px; transition: all 0.2s; }
+    .btn-mine { background: linear-gradient(135deg, #00ff88, #00cc66); color: #000; }
+    .btn-mine:disabled { background: rgba(255,255,255,0.03); color: #444; cursor: default; }
+    .btn-mine.mining { background: rgba(255,170,0,0.15); color: #ffaa00; }
+    .btn-validate { background: linear-gradient(135deg, #00ccff, #0088cc); color: #000; margin-bottom: 16px; }
+    .btn-tamper { background: rgba(255,68,68,0.2); border: 1px solid rgba(255,68,68,0.3); color: #ff6666; font-size: 12px; font-weight: 600; }
+    .btn-tamper:disabled { background: rgba(255,255,255,0.03); border: none; color: #444; cursor: default; }
+    
+    .mining-status { background: rgba(0,0,0,0.4); border: 1px solid rgba(0,255,136,0.15); border-radius: 8px; padding: 14px; font-size: 12px; font-family: inherit; }
+    .mining-status.active { color: #ffaa00; }
+    .mining-status.done { color: #00ff88; }
+    
+    /* Validation */
+    .val-block { border-radius: 8px; padding: 12px; margin-bottom: 8px; font-size: 12px; }
+    .val-block.valid { background: rgba(0,255,136,0.05); border: 1px solid rgba(0,255,136,0.2); }
+    .val-block.invalid { background: rgba(255,68,68,0.08); border: 1px solid rgba(255,68,68,0.3); }
+    .val-header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .val-checks { display: flex; gap: 16px; font-size: 11px; }
+    .val-ok { color: #00ff88; }
+    .val-fail { color: #ff4444; }
+    .val-result { text-align: center; padding: 12px; font-size: 14px; font-weight: 700; }
+    
+    .tamper-section { background: rgba(255,68,68,0.04); border: 1px solid rgba(255,68,68,0.15); border-radius: 10px; padding: 16px; }
+    .tamper-section h3 { margin: 0 0 12px; font-size: 13px; color: #ff6666; }
+    .tamper-section p { font-size: 11px; color: #666; margin: 0 0 12px; }
+    
+    /* Learn */
+    .learn-item { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 10px; margin-bottom: 8px; overflow: hidden; cursor: pointer; transition: all 0.2s; }
+    .learn-item.active { background: rgba(0,255,136,0.05); border-color: rgba(0,255,136,0.2); }
+    .learn-header { padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+    .learn-num { width: 28px; height: 28px; border-radius: 6px; background: rgba(255,255,255,0.04); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #555; flex-shrink: 0; }
+    .learn-item.active .learn-num { background: rgba(0,255,136,0.15); color: #00ff88; }
+    .learn-title { font-size: 13px; font-weight: 600; color: #aaa; }
+    .learn-item.active .learn-title { color: #00ff88; }
+    .learn-toggle { margin-left: auto; color: #444; font-size: 16px; }
+    .learn-body { padding: 0 16px 16px; font-size: 12px; line-height: 1.7; color: #999; white-space: pre-line; }
+    
+    @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    .spinner { display: inline-block; animation: spin 1s linear infinite; margin-right: 8px; }
+    
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="grid-bg"></div>
+  
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-top">
+      <div class="logo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0a0a0f" stroke-width="2">
+          <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2" />
+          <line x1="12" y1="22" x2="12" y2="15.5" />
+          <line x1="22" y1="8.5" x2="12" y2="15.5" />
+          <line x1="2" y1="8.5" x2="12" y2="15.5" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="title">Blockchain Lab</h1>
+        <p class="subtitle">SIMULADOR EDUCATIVO</p>
+      </div>
+      <div class="block-count" id="blockCount">1 bloque</div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab(0)">BLOCKCHAIN</button>
+      <button class="tab" onclick="switchTab(1)">MINAR</button>
+      <button class="tab" onclick="switchTab(2)">VALIDAR</button>
+      <button class="tab" onclick="switchTab(3)">APRENDER</button>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content">
+    <!-- TAB 0: BLOCKCHAIN -->
+    <div id="tab0">
+      <div id="chainView"></div>
+      <div class="empty-state" id="emptyState">Ve a la pestana "MINAR" para agregar bloques</div>
+    </div>
+
+    <!-- TAB 1: MINAR -->
+    <div id="tab1" class="hidden">
+      <div class="card">
+        <h3 class="card-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.5 2.5l5 5M2 22l10-10M15 9l-3 3"/><path d="M19.5 2.5c-1.5 0-4 .5-6 2.5"/><path d="M19.5 2.5c0 1.5-.5 4-2.5 6"/></svg>
+          Nueva Transaccion
+        </h3>
+        <div class="field">
+          <label>DE</label>
+          <input type="text" id="txFrom" placeholder="Alice" />
+        </div>
+        <div class="field">
+          <label>PARA</label>
+          <input type="text" id="txTo" placeholder="Bob" />
+        </div>
+        <div class="field">
+          <label>CANTIDAD (BTC)</label>
+          <input type="number" id="txAmount" placeholder="0.5" step="0.01" />
+        </div>
+        <div class="range-wrap">
+          <label>DIFICULTAD: <span id="diffLabel">2</span> (&gt;<span id="diffZeros">00</span>...)</label>
+          <input type="range" id="difficulty" min="1" max="5" value="2" oninput="updateDifficulty()" />
+          <div class="range-labels"><span>Rapido</span><span>Lento</span></div>
+        </div>
+        <button class="btn btn-mine" id="mineBtn" onclick="handleMine()">MINAR BLOQUE</button>
+      </div>
+      <div id="miningStatus" class="hidden"></div>
+    </div>
+
+    <!-- TAB 2: VALIDAR -->
+    <div id="tab2" class="hidden">
+      <button class="btn btn-validate" onclick="validateChain()">VALIDAR CADENA COMPLETA</button>
+      <div id="validationResults"></div>
+      <div class="tamper-section">
+        <h3>Alterar un Bloque (prueba de inmutabilidad)</h3>
+        <p>Modifica los datos de un bloque y luego valida la cadena para ver como se detecta la alteracion.</p>
+        <div class="field">
+          <label>BLOQUE A ALTERAR</label>
+          <select id="tamperSelect"><option value="">Seleccionar...</option></select>
+        </div>
+        <div class="field">
+          <label>NUEVOS DATOS</label>
+          <input type="text" id="tamperData" placeholder="datos falsos..." />
+        </div>
+        <button class="btn btn-tamper" id="tamperBtn" onclick="handleTamper()" disabled>ALTERAR BLOQUE</button>
+      </div>
+    </div>
+
+    <!-- TAB 3: APRENDER -->
+    <div id="tab3" class="hidden"></div>
+  </div>
+
+  <script>
+    // ============================================================
+    // STATE
+    // ============================================================
+    let chain = [];
+    let activeTab = 0;
+    let mining = false;
+    let selectedBlock = null;
+    let learnSection = 0;
+
+    const learnContent = [
+      { title: "Que es un Bloque?", body: "Un bloque es un contenedor de datos. Cada bloque tiene:\n\n- Index: su posicion en la cadena\n- Timestamp: cuando fue creado\n- Data: la informacion (transacciones)\n- Previous Hash: el hash del bloque anterior\n- Hash: su propia huella digital unica\n- Nonce: un numero que el minero ajusta para encontrar un hash valido" },
+      { title: "Que es un Hash?", body: "Un hash es como una huella digital de datos. La funcion SHA-256 toma cualquier entrada y produce un string de 64 caracteres hexadecimales.\n\nPropiedades clave:\n- Determinista: la misma entrada siempre produce el mismo hash\n- Unico: un cambio minimo genera un hash completamente diferente\n- Irreversible: no puedes obtener los datos originales desde el hash\n- Longitud fija: siempre 64 caracteres sin importar el tamano de la entrada" },
+      { title: "Que es la Mineria?", body: "Minar es el proceso de encontrar un nonce (numero) que, combinado con los datos del bloque, produce un hash que comienza con cierta cantidad de ceros.\n\nLa \"dificultad\" determina cuantos ceros se requieren al inicio. Mas ceros = mas intentos necesarios = mas tiempo.\n\nEsto es la Prueba de Trabajo (Proof of Work): demostrar que gastaste recursos computacionales para crear el bloque." },
+      { title: "Que es la Cadena?", body: "La \"cadena\" en blockchain viene de que cada bloque contiene el hash del bloque anterior. Esto crea un enlace criptografico inquebrantable.\n\nSi alguien modifica un bloque intermedio, su hash cambia. Pero el siguiente bloque tiene guardado el hash ORIGINAL del bloque modificado. Entonces toda la cadena se rompe desde ese punto.\n\nEsto hace que la blockchain sea inmutable: modificar un bloque requeriria re-minar todos los bloques siguientes." },
+      { title: "Consenso y Descentralizacion", body: "En una blockchain real, la cadena no existe en una sola computadora sino en miles de nodos alrededor del mundo.\n\nCada nodo tiene una copia completa. El mecanismo de consenso (como Proof of Work o Proof of Stake) asegura que todos los nodos se pongan de acuerdo sobre cual es la cadena valida.\n\nPara hackear la blockchain, necesitarias controlar mas del 50% de todos los nodos simultaneamente - practicamente imposible en redes grandes." },
+    ];
+
+    // ============================================================
+    // CRYPTO
+    // ============================================================
+    async function sha256(message) {
+      const msgBuffer = new TextEncoder().encode(message);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", msgBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function mineBlock(index, previousHash, timestamp, data, difficulty) {
+      let nonce = 0;
+      const target = "0".repeat(difficulty);
+      while (true) {
+        const input = `${index}${previousHash}${timestamp}${JSON.stringify(data)}${nonce}`;
+        const hash = await sha256(input);
+        if (hash.startsWith(target)) return { nonce, hash };
+        nonce++;
+        if (nonce > 500000) return { nonce: -1, hash: "FAILED" };
+      }
+    }
+
+    // ============================================================
+    // INIT
+    // ============================================================
+    async function init() {
+      const timestamp = Date.now();
+      const data = { tipo: "Genesis", mensaje: "Bloque inicial de la cadena" };
+      const input = `0${"0".repeat(64)}${timestamp}${JSON.stringify(data)}0`;
+      const hash = await sha256(input);
+      chain = [{ index: 0, timestamp, data, previousHash: "0".repeat(64), hash, nonce: 0 }];
+      renderChain();
+      renderLearn();
+      updateTamperSelect();
+    }
+
+    // ============================================================
+    // TABS
+    // ============================================================
+    function switchTab(idx) {
+      activeTab = idx;
+      document.querySelectorAll(".tab").forEach((t, i) => t.classList.toggle("active", i === idx));
+      for (let i = 0; i < 4; i++) document.getElementById("tab" + i).classList.toggle("hidden", i !== idx);
+    }
+
+    // ============================================================
+    // RENDER CHAIN
+    // ============================================================
+    function truncHash(h) { return h ? h.slice(0, 8) + "..." + h.slice(-8) : ""; }
+    function formatTime(ts) { return new Date(ts).toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", second: "2-digit" }); }
+
+    function renderChain() {
+      const el = document.getElementById("chainView");
+      document.getElementById("blockCount").textContent = chain.length + " bloque" + (chain.length !== 1 ? "s" : "");
+      document.getElementById("emptyState").classList.toggle("hidden", chain.length > 1);
+
+      let html = "";
+      chain.forEach((block, i) => {
+        if (i > 0) {
+          html += `<div class="chain-link">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            ENLACE CRIPTOGRAFICO
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </div>`;
+        }
+
+        const isGenesis = block.index === 0;
+        const icon = isGenesis
+          ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/><line x1="12" y1="22" x2="12" y2="15.5"/><line x1="22" y1="8.5" x2="12" y2="15.5"/><line x1="2" y1="8.5" x2="12" y2="15.5"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>`;
+
+        let dataHtml = "";
+        if (block.data.tipo === "transferencia") {
+          dataHtml = `<div class="tx-box"><span>${block.data.de} → ${block.data.para}</span><span class="tx-amount">${block.data.cantidad} BTC</span></div>`;
+        } else if (block.data.tipo === "Genesis") {
+          dataHtml = `<div class="genesis-msg">${block.data.mensaje}</div>`;
+        }
+        if (block.data.modificado) {
+          dataHtml = `<div class="tampered-box">DATOS ALTERADOS: ${block.data.modificado}</div>`;
+        }
+
+        let detailsHtml = "";
+        if (selectedBlock === i) {
+          detailsHtml = `<div class="block-details">
+            <div><span class="hash-label">Hash completo:</span><div class="full-hash">${block.hash}</div></div>
+            <div style="margin-top:6px"><span class="hash-label">Previous Hash:</span><div class="prev-hash">${block.previousHash}</div></div>
+            <div style="display:flex;gap:16px;margin-top:6px">
+              <div><span class="hash-label">Nonce: </span><span class="nonce-val">${block.nonce}</span></div>
+              <div><span class="hash-label">Index: </span><span>${block.index}</span></div>
+            </div>
+            <div style="margin-top:6px"><span class="hash-label">Data:</span><pre>${JSON.stringify(block.data, null, 2)}</pre></div>
+          </div>`;
+        }
+
+        html += `<div class="block-card ${isGenesis ? 'genesis' : ''}" onclick="toggleBlock(${i})">
+          <div class="block-header">
+            <div class="block-name" style="color:${isGenesis ? '#00ff88' : '#ccc'}">${icon} Bloque #${block.index}</div>
+            <span class="block-time">${formatTime(block.timestamp)}</span>
+          </div>
+          <div class="hash-line"><span class="hash-label">Hash: </span><span class="hash-value">${truncHash(block.hash)}</span></div>
+          <div class="hash-line"><span class="hash-label">Prev: </span><span>${truncHash(block.previousHash)}</span></div>
+          ${dataHtml}
+          ${detailsHtml}
+        </div>`;
+      });
+      el.innerHTML = html;
+    }
+
+    function toggleBlock(i) {
+      selectedBlock = selectedBlock === i ? null : i;
+      renderChain();
+    }
+
+    // ============================================================
+    // MINING
+    // ============================================================
+    function updateDifficulty() {
+      const val = document.getElementById("difficulty").value;
+      document.getElementById("diffLabel").textContent = val;
+      document.getElementById("diffZeros").textContent = "0".repeat(parseInt(val));
+    }
+
+    async function handleMine() {
+      const from = document.getElementById("txFrom").value.trim();
+      const to = document.getElementById("txTo").value.trim();
+      const amount = document.getElementById("txAmount").value.trim();
+      const diff = parseInt(document.getElementById("difficulty").value);
+      if (!from || !to || !amount) return;
+
+      mining = true;
+      const btn = document.getElementById("mineBtn");
+      btn.textContent = "MINANDO...";
+      btn.classList.add("mining");
+      btn.disabled = true;
+
+      const statusEl = document.getElementById("miningStatus");
+      statusEl.classList.remove("hidden");
+      statusEl.className = "mining-status active";
+      statusEl.innerHTML = `<span class="spinner">⛏</span>Buscando nonce con dificultad ${diff} (${"0".repeat(diff)}...)...`;
+
+      const prevBlock = chain[chain.length - 1];
+      const timestamp = Date.now();
+      const data = { de: from, para: to, cantidad: parseFloat(amount), tipo: "transferencia" };
+
+      const startTime = performance.now();
+      const { nonce, hash } = await mineBlock(prevBlock.index + 1, prevBlock.hash, timestamp, data, diff);
+      const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+
+      chain.push({ index: prevBlock.index + 1, timestamp, data, previousHash: prevBlock.hash, hash, nonce });
+
+      statusEl.className = "mining-status done";
+      statusEl.textContent = `Bloque #${chain.length - 1} minado en ${elapsed}s con nonce ${nonce}`;
+
+      btn.textContent = "MINAR BLOQUE";
+      btn.classList.remove("mining");
+      btn.disabled = false;
+      mining = false;
+
+      document.getElementById("txFrom").value = "";
+      document.getElementById("txTo").value = "";
+      document.getElementById("txAmount").value = "";
+
+      renderChain();
+      updateTamperSelect();
+    }
+
+    // ============================================================
+    // VALIDATION
+    // ============================================================
+    async function validateChain() {
+      const resultsEl = document.getElementById("validationResults");
+      let html = "";
+      let allValid = true;
+
+      for (let i = 0; i < chain.length; i++) {
+        const block = chain[i];
+        const input = `${block.index}${block.previousHash}${block.timestamp}${JSON.stringify(block.data)}${block.nonce}`;
+        const recalcHash = await sha256(input);
+        const hashValid = recalcHash === block.hash;
+        const linkValid = i === 0 || block.previousHash === chain[i - 1].hash;
+        const valid = hashValid && linkValid;
+        if (!valid) allValid = false;
+
+        const shieldSvg = valid
+          ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10" stroke="#00ff88"/></svg>`
+          : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff4444" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="9" y1="9" x2="15" y2="15" stroke="#ff4444"/><line x1="15" y1="9" x2="9" y2="15" stroke="#ff4444"/></svg>`;
+
+        html += `<div class="val-block ${valid ? 'valid' : 'invalid'}">
+          <div class="val-header">${shieldSvg} <span style="font-weight:700">Bloque #${i}</span></div>
+          <div class="val-checks">
+            <span class="${hashValid ? 'val-ok' : 'val-fail'}">Hash: ${hashValid ? 'VALIDO' : 'INVALIDO'}</span>
+            <span class="${linkValid ? 'val-ok' : 'val-fail'}">Enlace: ${linkValid ? 'VALIDO' : 'ROTO'}</span>
+          </div>
+        </div>`;
+      }
+
+      html += `<div class="val-result" style="color:${allValid ? '#00ff88' : '#ff4444'}">${allValid ? 'CADENA INTEGRA - Todos los bloques son validos' : 'CADENA COMPROMETIDA - Se detectaron alteraciones'}</div>`;
+      resultsEl.innerHTML = html;
+    }
+
+    // ============================================================
+    // TAMPER
+    // ============================================================
+    function updateTamperSelect() {
+      const sel = document.getElementById("tamperSelect");
+      sel.innerHTML = '<option value="">Seleccionar...</option>';
+      chain.forEach((b, i) => {
+        sel.innerHTML += `<option value="${i}">Bloque #${i}</option>`;
+      });
+    }
+
+    document.getElementById("tamperSelect").addEventListener("change", checkTamperReady);
+    document.getElementById("tamperData").addEventListener("input", checkTamperReady);
+
+    function checkTamperReady() {
+      const sel = document.getElementById("tamperSelect").value;
+      const data = document.getElementById("tamperData").value.trim();
+      document.getElementById("tamperBtn").disabled = !sel && sel !== "0" || !data;
+    }
+
+    function handleTamper() {
+      const idx = parseInt(document.getElementById("tamperSelect").value);
+      const data = document.getElementById("tamperData").value.trim();
+      if (isNaN(idx) || !data) return;
+
+      try {
+        chain[idx].data = JSON.parse(data);
+      } catch {
+        chain[idx].data = { modificado: data };
+      }
+
+      document.getElementById("tamperSelect").value = "";
+      document.getElementById("tamperData").value = "";
+      document.getElementById("tamperBtn").disabled = true;
+      document.getElementById("validationResults").innerHTML = "";
+
+      renderChain();
+    }
+
+    // ============================================================
+    // LEARN
+    // ============================================================
+    function renderLearn() {
+      const el = document.getElementById("tab3");
+      let html = "";
+      learnContent.forEach((section, i) => {
+        const active = learnSection === i;
+        html += `<div class="learn-item ${active ? 'active' : ''}" onclick="toggleLearn(${i})">
+          <div class="learn-header">
+            <div class="learn-num">${i + 1}</div>
+            <span class="learn-title">${section.title}</span>
+            <span class="learn-toggle">${active ? '−' : '+'}</span>
+          </div>
+          ${active ? `<div class="learn-body">${section.body}</div>` : ''}
+        </div>`;
+      });
+      el.innerHTML = html;
+    }
+
+    function toggleLearn(i) {
+      learnSection = learnSection === i ? -1 : i;
+      renderLearn();
+    }
+
+    // ============================================================
+    // START
+    // ============================================================
+    init();
+  </script>
+</body>
+</html>
